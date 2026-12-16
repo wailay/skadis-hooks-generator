@@ -1,5 +1,6 @@
 """Fusion add-in: SOLID > CREATE > SKADIS Hooks puts a centered grid of SKADIS hooks on a planar face."""
 
+import os
 import traceback
 
 import adsk.core
@@ -10,6 +11,7 @@ from . import hook_geometry as hg
 
 CMD_ID = "skadisHooksCommand"
 PANEL_ID = "SolidCreatePanel"
+RESOURCES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "resources")
 _handlers = []
 # Fusion also validates while the preview is applied, and the previewed hooks make the picked face fail its own
 # check. So geometry is checked only while the timeline is as long as when the command started.
@@ -124,7 +126,7 @@ def run(_context):
         _remove()
         ui = _ui()
         cmd_def = ui.commandDefinitions.addButtonDefinition(
-            CMD_ID, "SKADIS Hooks", "Add a centered grid of SKADIS pegboard hooks to a planar face.")
+            CMD_ID, "SKADIS Hooks", "Add a centered grid of SKADIS pegboard hooks to a planar face.", RESOURCES)
         created = _Created()
         cmd_def.commandCreated.add(created)
         _handlers.append(created)
