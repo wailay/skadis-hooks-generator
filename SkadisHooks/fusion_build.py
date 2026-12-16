@@ -179,18 +179,17 @@ def _side_edges(bodies, min_u):
                 continue
             inward = face.evaluator.getNormalAtPoint(face.pointOnFace)[1]
             inward.scaleBy(-0.001)
-
-            def convex_runout(edge):
-                arc = adsk.core.Arc3D.cast(edge.geometry)
-                if not arc or not any(o.tempId in untreated for vx in (edge.startVertex, edge.endVertex)
-                                      for o in vx.edges):
-                    return False
-                center = arc.center
-                center.translateBy(inward)
-                return body.pointContainment(center) == inside
-
             untreated = {e.tempId for e in face.edges if _mid_u(e) <= min_u}
-            edges += [e for e in face.edges if e.tempId not in untreated and not convex_runout(e)]
+            for edge in face.edges:
+                if edge.tempId in untreated:
+                    continue
+                arc = adsk.core.Arc3D.cast(edge.geometry)
+                if arc and any(o.tempId in untreated for vx in (edge.startVertex, edge.endVertex) for o in vx.edges):
+                    center = arc.center
+                    center.translateBy(inward)
+                    if body.pointContainment(center) == inside:  # convex: the arc's center is in the material
+                        continue
+                edges.append(edge)
     return edges
 
 
