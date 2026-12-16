@@ -202,6 +202,28 @@ def layout(spec, box, cols, rows, pitch_s=PITCH, pitch_v=PITCH):
     return Layout([(s, v) for v in row_v for s in col_s], errors)
 
 
+def sharpened(profiles, size, min_u):
+    """Profiles with sharp corners where an edge treatment of `size` cannot follow the rounding.
+
+    A convex corner rounder than `size` (r < size) whose two sides are both treated (midpoint u > min_u) is drawn
+    sharp, treated, and rounded afterwards along s. Returns (profiles, [(u, v, r) of those corners]).
+    """
+    out, corners = [], []
+    for poly in profiles:
+        n = len(poly)
+        area = sum(poly[i - 1][0] * poly[i][1] - poly[i][0] * poly[i - 1][1] for i in range(n))
+        sharp = []
+        for i, (u, v, r) in enumerate(poly):
+            (pu, pv, _), (nu, nv, _) = poly[i - 1], poly[(i + 1) % n]
+            convex = ((u - pu) * (nv - v) - (v - pv) * (nu - u)) * area > 0
+            if 0 < r < size and convex and (pu + u) / 2 > min_u and (u + nu) / 2 > min_u:
+                corners.append((u, v, r))
+                r = 0.0
+            sharp.append((u, v, r))
+        out.append(sharp)
+    return out, corners
+
+
 # ---- polygon with fillets -> lines and three-point arcs ----
 
 def _sub(a, b):
