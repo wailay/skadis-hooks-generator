@@ -1,0 +1,13 @@
+{
+	"autodeskProduct": "Fusion",
+	"type": "addin",
+	"id": "88f51dbe-4ba5-4b5d-a1a4-f40f2965754a",
+	"author": "",
+	"description": {
+		"": "SOLID > CREATE > SKADIS Hooks: a centered grid of SKADIS pegboard hooks on a planar face, joined or as separate insert/slider parts."
+	},
+	"version": "1.0.0",
+	"runOnStartup": false,
+	"supportedOS": "windows|mac",
+	"editEnabled": true
+}
