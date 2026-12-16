@@ -7,7 +7,7 @@
 		"": "SOLID > CREATE > SKADIS Hooks: a centered grid of SKADIS pegboard hooks on a planar face, joined or as separate insert/slider parts."
 	},
 	"version": "1.0.0",
-	"runOnStartup": false,
+	"runOnStartup": true,
 	"supportedOS": "windows|mac",
 	"editEnabled": true
 }

@@ -128,7 +128,7 @@ def run(_context):
         created = _Created()
         cmd_def.commandCreated.add(created)
         _handlers.append(created)
-        ui.allToolbarPanels.itemById(PANEL_ID).controls.addCommand(cmd_def)
+        ui.allToolbarPanels.itemById(PANEL_ID).controls.addCommand(cmd_def).isPromoted = True
     except Exception:
         _ui().messageBox(f"SKADIS Hooks failed to start:\n{traceback.format_exc()}")
 
