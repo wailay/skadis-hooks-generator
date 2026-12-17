@@ -88,6 +88,7 @@ class _Created(adsk.core.CommandCreatedEventHandler):
     @_report_errors
     def notify(self, args):
         cmd = args.command
+        cmd.setDialogSize(360, 0)  # height 0: fit the inputs
         inputs = cmd.commandInputs
         face = inputs.addSelectionInput("face", "Face", "Planar face to put the hooks on")
         face.addSelectionFilter("PlanarFaces")
