@@ -6,9 +6,6 @@ import traceback
 import adsk.core
 import adsk.fusion
 
-from . import fusion_build as fb
-from . import hook_geometry as hg
-
 CMD_ID = "skadisHooksCommand"
 PANEL_ID = "SolidCreatePanel"
 RESOURCES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "resources")
@@ -38,6 +35,7 @@ def _report_errors(notify):
 
 def _plan(inputs):
     """The dialog's values -> (face, spec, layout, frame, errors)."""
+    from . import fusion_build as fb, hook_geometry as hg  # loaded on first use: keeps Fusion startup fast
     faces, ups = inputs.itemById("face"), inputs.itemById("up")
     face = faces.selection(0).entity if faces.selectionCount else None
     if face is None:
@@ -54,6 +52,7 @@ def _plan(inputs):
 
 
 def _build(inputs):
+    from . import fusion_build as fb
     face, spec, lay, frame, errors = _plan(inputs)
     if errors:
         return errors
@@ -95,6 +94,7 @@ class _Execute(adsk.core.CommandEventHandler):
 class _Created(adsk.core.CommandCreatedEventHandler):
     @_report_errors
     def notify(self, args):
+        from . import hook_geometry as hg
         cmd = args.command
         cmd.setDialogSize(360, 0)  # height 0: fit the inputs
         inputs = cmd.commandInputs
@@ -142,7 +142,7 @@ def run(_context):
         created = _Created()
         cmd_def.commandCreated.add(created)
         _handlers.append(created)
-        ui.allToolbarPanels.itemById(PANEL_ID).controls.addCommand(cmd_def).isPromoted = True
+        ui.allToolbarPanels.itemById(PANEL_ID).controls.addCommand(cmd_def)
     except Exception:
         _ui().messageBox(f"SKADIS Hooks Generator failed to start:\n{traceback.format_exc()}")
 

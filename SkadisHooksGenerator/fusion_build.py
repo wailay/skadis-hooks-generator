@@ -92,12 +92,12 @@ def check(face, spec, lay, frame):
     native = _native(face)
     evaluator, body = native.evaluator, native.body
     f0, f1 = spec.footprint
-    half = spec.width / 2 - 0.2
+    half = spec.width / 2 - hg.FIT_TOLERANCE
     inside = adsk.fusion.PointContainment.PointInsidePointContainment
     for i, (s0, v0) in enumerate(lay.origins, 1):
         for s in _grid(s0 - half, s0 + half):
             if not all(evaluator.isParameterOnFace(evaluator.getParameterAtPoint(_at(frame, s, 0, v))[1])
-                       for v in _grid(v0 + f0 + 0.2, v0 + f1 - 0.2)):
+                       for v in _grid(v0 + f0 + hg.FIT_TOLERANCE, v0 + f1 - hg.FIT_TOLERANCE)):
                 errors.append(f"Hook {i} does not fit on the face.")
                 break
         for smin, smax, umin, umax, vmin, vmax in spec.clear_paths:

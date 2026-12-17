@@ -15,6 +15,7 @@ from dataclasses import dataclass, field
 from enum import Enum
 
 PITCH = 40.0  # SKADIS slot pitch, horizontal and vertical
+FIT_TOLERANCE = 0.2  # how far a hook may overhang a face edge: faces from meshes or rounded edges are rarely exact
 
 
 class Mount(Enum):
@@ -198,10 +199,10 @@ def layout(spec, box, cols, rows, spacing=1):
         span = fmax - fmin + (rows - 1) * pitch_v
         v_start = (box.vmin + box.vmax) / 2 - span / 2 - fmin
         row_v = [v_start + j * pitch_v for j in range(rows)]
-        if v_start + fmin < box.vmin - 1e-6 or row_v[-1] + fmax > box.vmax + 1e-6:
+        if v_start + fmin < box.vmin - FIT_TOLERANCE or row_v[-1] + fmax > box.vmax + FIT_TOLERANCE:
             errors.append(f"{rows} row(s) need {span:.1f} mm of height; the face has {box.height:.1f} mm.")
     half = spec.width / 2
-    if col_s[0] - half < box.smin - 1e-6 or col_s[-1] + half > box.smax + 1e-6:
+    if col_s[0] - half < box.smin - FIT_TOLERANCE or col_s[-1] + half > box.smax + FIT_TOLERANCE:
         errors.append(f"{cols} column(s) need {(cols - 1) * pitch_s + spec.width:.1f} mm of width; "
                       f"the face has {box.smax - box.smin:.1f} mm.")
     return Layout([(s, v) for v in row_v for s in col_s], errors)
