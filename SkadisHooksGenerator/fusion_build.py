@@ -108,13 +108,13 @@ def check(face, spec, lay, frame):
     return errors
 
 
-def plan(face, mount, bottom_insert, cols, rows, up_hint=None, flip=False, spacing=1):
+def plan(face, mount, bottom_insert, cols, rows, up_hint=None, flip=False, spacing=1, staggered=False):
     """-> (spec, layout, frame, errors); build only when errors is empty. Raises ValueError without an up.
-    spacing is hook_geometry.layout's."""
+    spacing and staggered are hook_geometry.layout's."""
     frame = face_frame(face, up_hint, flip)
     box = face_box(face, frame)
     spec = hg.hook_spec(mount, bottom_insert, box.height)
-    lay = hg.layout(spec, box, cols, rows, spacing)
+    lay = hg.layout(spec, box, cols, rows, spacing, staggered)
     return spec, lay, frame, check(face, spec, lay, frame)
 
 
@@ -140,26 +140,38 @@ def _extrude(comp, profiles, start, length, op, participants=None):
     return list(extrudes.add(inp).bodies)
 
 
-def _profile_bodies(comp, polys, width, cols, rows):
-    sketch = comp.sketches.add(comp.yZConstructionPlane)
-    sketch.isComputeDeferred = True
-    for row in rows:
-        for poly in polys:
-            _draw(sketch, poly, lambda u, v: _pt(0, u, row + v))
-    sketch.isComputeDeferred = False
-    profiles = _collection(sketch.profiles)
-    return [b for col in cols for b in _extrude(comp, profiles, col - width / 2, width, _OP.NewBodyFeatureOperation)]
+def _grids(origins):
+    """Hook origins (s, v) -> [(cols, rows)]: rows that hold the same columns, each group a full grid."""
+    groups = {}
+    for v in sorted({v for _, v in origins}):
+        groups.setdefault(tuple(sorted(s for s, ov in origins if ov == v)), []).append(v)
+    return list(groups.items())
 
 
-def _sweep_bodies(comp, sweeps, cols, rows, op, participants=None):
+def _profile_bodies(comp, polys, width, grids):
+    bodies = []
+    for cols, rows in grids:
+        sketch = comp.sketches.add(comp.yZConstructionPlane)
+        sketch.isComputeDeferred = True
+        for row in rows:
+            for poly in polys:
+                _draw(sketch, poly, lambda u, v: _pt(0, u, row + v))
+        sketch.isComputeDeferred = False
+        profiles = _collection(sketch.profiles)
+        bodies += [b for col in cols for b in _extrude(comp, profiles, col - width / 2, width, _OP.NewBodyFeatureOperation)]
+    return bodies
+
+
+def _sweep_bodies(comp, sweeps, grids, op, participants=None):
     bodies = []
     for sweep in sweeps:
-        sketch = comp.sketches.add(comp.xYConstructionPlane)
-        for col in cols:
-            _draw(sketch, sweep.section, lambda s, u: _pt(col + s, u, 0))
-        profiles = _collection(sketch.profiles)
-        for row in rows:
-            bodies += _extrude(comp, profiles, row + sweep.v0, sweep.v1 - sweep.v0, op, participants)
+        for cols, rows in grids:
+            sketch = comp.sketches.add(comp.xYConstructionPlane)
+            for col in cols:
+                _draw(sketch, sweep.section, lambda s, u: _pt(col + s, u, 0))
+            profiles = _collection(sketch.profiles)
+            for row in rows:
+                bodies += _extrude(comp, profiles, row + sweep.v0, sweep.v1 - sweep.v0, op, participants)
     return bodies
 
 
@@ -250,17 +262,17 @@ def build(face, spec, origins, frame, name="SKADIS hook"):
     design = comp.parentDesign
     parametric = design.designType == adsk.fusion.DesignTypes.ParametricDesignType
     start = design.timeline.markerPosition if parametric else 0
-    cols = sorted({s for s, _ in origins})
+    grids = _grids(origins)
     rows = sorted({v for _, v in origins})
 
     profiles, corners = hg.sharpened(spec.profiles, spec.edge_size, spec.edge_min_u)
-    hooks = _profile_bodies(comp, profiles, spec.width, cols, rows)
+    hooks = _profile_bodies(comp, profiles, spec.width, grids)
     warnings = _treat_edges(comp, hooks, spec, [(u, row + v, r) for row in rows for u, v, r in corners])
-    _sweep_bodies(comp, spec.hook_sweep_cuts, cols, rows, _OP.CutFeatureOperation, hooks)
+    _sweep_bodies(comp, spec.hook_sweep_cuts, grids, _OP.CutFeatureOperation, hooks)
     tools = []
     if spec.target_profile_cuts:
-        tools += _profile_bodies(comp, spec.target_profile_cuts, spec.target_cut_width, cols, rows)
-    tools += _sweep_bodies(comp, spec.target_sweep_cuts, cols, rows, _OP.NewBodyFeatureOperation)
+        tools += _profile_bodies(comp, spec.target_profile_cuts, spec.target_cut_width, grids)
+    tools += _sweep_bodies(comp, spec.target_sweep_cuts, grids, _OP.NewBodyFeatureOperation)
 
     origin, s, n, v = frame
     matrix = adsk.core.Matrix3D.create()

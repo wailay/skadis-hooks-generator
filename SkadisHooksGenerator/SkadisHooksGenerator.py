@@ -45,7 +45,8 @@ def _plan(inputs):
             face, hg.Mount(inputs.itemById("mount").selectedItem.name), inputs.itemById("bottom").value,
             inputs.itemById("cols").value, inputs.itemById("rows").value,
             ups.selection(0).entity if ups.selectionCount else None, inputs.itemById("flip").value,
-            None if inputs.itemById("spread").value else inputs.itemById("spacing").value)
+            None if inputs.itemById("spread").value else inputs.itemById("spacing").value,
+            inputs.itemById("staggered").value)
     except ValueError as e:
         return face, None, None, None, [str(e)]
     return face, spec, lay, frame, errors
@@ -106,6 +107,9 @@ class _Created(adsk.core.CommandCreatedEventHandler):
         spacing = inputs.addIntegerSpinnerCommandInput("spacing", "Spacing", 1, 50, 1, 1)
         spacing.tooltip = "Board holes between neighbouring columns: 1 = 40 mm apart, 2 = 80 mm, ..."
         inputs.addBoolValueInput("spread", "Spread to edges", True, "", False)
+        staggered = inputs.addBoolValueInput("staggered", "Staggered rows", True, "", False)
+        staggered.tooltip = ("Rows 20 mm apart on the board's offset holes, every other row shifted sideways, "
+                             "instead of 40 mm apart in straight columns. Joined hooks only.")
         mount = inputs.addDropDownCommandInput("mount", "Mount", adsk.core.DropDownStyles.TextListDropDownStyle)
         for m in hg.Mount:
             mount.listItems.add(m.value, m is hg.Mount.JOINED)

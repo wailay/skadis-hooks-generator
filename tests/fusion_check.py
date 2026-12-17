@@ -90,9 +90,9 @@ def fmt(r):
     return "[" + ", ".join(f"{a:.2f}..{b:.2f}" for a, b in r) + "]"
 
 
-def scenario(label, comp, face, mount, bottom, cols=1, rows=1, spacing=1):
+def scenario(label, comp, face, mount, bottom, cols=1, rows=1, spacing=1, staggered=False):
     design = comp.parentDesign
-    spec, lay, frame, errors = fb.plan(face, mount, bottom, cols, rows, spacing=spacing)
+    spec, lay, frame, errors = fb.plan(face, mount, bottom, cols, rows, spacing=spacing, staggered=staggered)
     fbox = fb.face_box(face, frame)
     if errors:
         ok(False, f"{label}: check rejected a valid setup: {errors}")
@@ -157,6 +157,14 @@ def main():
     spread = scenario("Slider, 2 columns spread on a 280 mm face", root, wide, M.SLIDER, True, cols=2, spacing=None)
     ok(len(spread) == 2 and 239.9 < abs(spread[1].boundingBox.minPoint.x - spread[0].boundingBox.minPoint.x) * 10
        < 240.1, "Spread puts the 2 slider hooks 240 mm (6 slots) apart")
+    stagger_body = box(root, 800, 400, 0, 101.9, 10, 34.95, "staggered")
+    stagger = facing(stagger_body, front)
+    rejects("Joined 3x2 straight rows on a 34.95 mm face", stagger, M.JOINED, False, 3, 2, "row(s) need")
+    scenario("Joined 3x2 staggered on a 101.9 x 34.95 face", root, stagger, M.JOINED, False, cols=3, rows=2,
+             staggered=True)
+    front_y = stagger_body.boundingBox.minPoint.y  # the hook tips are the faces furthest in front
+    tips = [f for f in stagger_body.faces if adsk.core.Plane.cast(f.geometry) and abs(f.pointOnFace.y - front_y) < 1e-4]
+    ok(len(tips) == 5, f"Staggered 3x2 builds 3 + 2 hooks: {len(tips)} hook tips")
     rejects("Insert 2 columns 7 slots apart on a 280 mm face", facing(box(root, 800, 200, 0, 280, 19, 50, "too wide"),
             front), M.INSERT, True, 2, 1, "column(s) need", 7)
 

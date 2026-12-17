@@ -178,20 +178,42 @@ class Layout:
     errors: list
 
 
-def layout(spec, box, cols, rows, spacing=1):
-    """spacing: board slots between neighbouring columns (1 = 40 mm apart), or None for the widest that fits."""
+def _row_columns(cols, rows, spacing, staggered):
+    """s of each hook, bottom row first, before centering. Staggered rows sit 20 mm apart on the board's offset
+    hole rows. The top row is full; the rows between move half a slot sideways: midway between the full row's hooks
+    (one hook fewer) when that lands on a hole, i.e. odd spacing, else 20 mm with every hook."""
+    full = [i * spacing * PITCH for i in range(cols)]
+    if spacing % 2 and cols > 1:
+        offset = [s + spacing * PITCH / 2 for s in full[:-1]]
+    else:
+        offset = [s + PITCH / 2 for s in full]
+    return [offset if staggered and (rows - 1 - j) % 2 else full for j in range(rows)]
+
+
+def _extent(row_cols):
+    ss = [s for row in row_cols for s in row]
+    return max(ss) - min(ss)
+
+
+def layout(spec, box, cols, rows, spacing=1, staggered=False):
+    """spacing: board slots between neighbouring columns (1 = 40 mm apart), or None for the widest that fits.
+    staggered: rows follow the board's staggered holes, 20 mm apart (see _row_columns); else 40 mm, straight."""
     errors = []
-    if spacing is None:
-        fit = (box.smax - box.smin - spec.width) // ((cols - 1) * PITCH) if cols > 1 else 1
-        spacing = max(1, int(fit))
-    pitch_s, pitch_v = spacing * PITCH, PITCH
     if not spec.join and rows != 1:
         errors.append("Separate parts slide in from the face's bottom edge, so only one row is possible.")
         rows = 1
+    staggered = staggered and rows > 1
+    if spacing is None:
+        spacing = 1
+        while cols > 1 and _extent(_row_columns(cols, rows, spacing + 1, staggered)) + spec.width <= box.smax - box.smin:
+            spacing += 1
+    row_cols = _row_columns(cols, rows, spacing, staggered)
+    pitch_v = PITCH / 2 if staggered else PITCH
     if box.height < spec.min_face_height - 1e-6:
         errors.append(f"Face is {box.height:.1f} mm tall; this mount needs at least {spec.min_face_height:.1f} mm.")
-    s_center = (box.smin + box.smax) / 2
-    col_s = [s_center + (i - (cols - 1) / 2) * pitch_s for i in range(cols)]
+    ss = [s for row in row_cols for s in row]
+    shift = (box.smin + box.smax) / 2 - (min(ss) + max(ss)) / 2
+    row_cols = [[s + shift for s in row] for row in row_cols]
     if spec.anchor_bottom:
         row_v = [box.vmin]
     else:
@@ -202,10 +224,10 @@ def layout(spec, box, cols, rows, spacing=1):
         if v_start + fmin < box.vmin - FIT_TOLERANCE or row_v[-1] + fmax > box.vmax + FIT_TOLERANCE:
             errors.append(f"{rows} row(s) need {span:.1f} mm of height; the face has {box.height:.1f} mm.")
     half = spec.width / 2
-    if col_s[0] - half < box.smin - FIT_TOLERANCE or col_s[-1] + half > box.smax + FIT_TOLERANCE:
-        errors.append(f"{cols} column(s) need {(cols - 1) * pitch_s + spec.width:.1f} mm of width; "
+    if min(ss) + shift - half < box.smin - FIT_TOLERANCE or max(ss) + shift + half > box.smax + FIT_TOLERANCE:
+        errors.append(f"{cols} column(s) need {_extent(row_cols) + spec.width:.1f} mm of width; "
                       f"the face has {box.smax - box.smin:.1f} mm.")
-    return Layout([(s, v) for v in row_v for s in col_s], errors)
+    return Layout([(s, v) for v, row in zip(row_v, row_cols) for s in row], errors)
 
 
 def sharpened(profiles, size, min_u):
