@@ -1,4 +1,4 @@
-"""Fusion add-in: SOLID > CREATE > SKADIS Hooks puts a centered grid of SKADIS hooks on a planar face."""
+"""Fusion add-in: SOLID > CREATE > SKADIS Hooks Generator puts a centered grid of SKADIS hooks on a planar face."""
 
 import os
 import traceback
@@ -32,7 +32,7 @@ def _report_errors(notify):
         try:
             notify(self, args)
         except Exception:
-            _ui().messageBox(f"SKADIS Hooks failed:\n{traceback.format_exc()}")
+            _ui().messageBox(f"SKADIS Hooks Generator failed:\n{traceback.format_exc()}")
     return wrapped
 
 
@@ -81,7 +81,7 @@ class _Execute(adsk.core.CommandEventHandler):
     def notify(self, args):
         warnings = _build(args.command.commandInputs)
         if warnings:
-            _ui().messageBox("SKADIS Hooks:\n" + "\n".join(warnings))
+            _ui().messageBox("SKADIS Hooks Generator:\n" + "\n".join(warnings))
 
 
 class _Created(adsk.core.CommandCreatedEventHandler):
@@ -126,17 +126,17 @@ def run(_context):
         _remove()
         ui = _ui()
         cmd_def = ui.commandDefinitions.addButtonDefinition(
-            CMD_ID, "SKADIS Hooks", "Add a centered grid of SKADIS pegboard hooks to a planar face.", RESOURCES)
+            CMD_ID, "SKADIS Hooks Generator", "Add a centered grid of SKADIS pegboard hooks to a planar face.", RESOURCES)
         created = _Created()
         cmd_def.commandCreated.add(created)
         _handlers.append(created)
         ui.allToolbarPanels.itemById(PANEL_ID).controls.addCommand(cmd_def).isPromoted = True
     except Exception:
-        _ui().messageBox(f"SKADIS Hooks failed to start:\n{traceback.format_exc()}")
+        _ui().messageBox(f"SKADIS Hooks Generator failed to start:\n{traceback.format_exc()}")
 
 
 def stop(_context):
     try:
         _remove()
     except Exception:
-        _ui().messageBox(f"SKADIS Hooks failed to stop:\n{traceback.format_exc()}")
+        _ui().messageBox(f"SKADIS Hooks Generator failed to stop:\n{traceback.format_exc()}")

@@ -1,4 +1,4 @@
-"""Live Fusion check of SkadisHooks.fusion_build. Run it inside Fusion (e.g. through the Fusion MCP) with:
+"""Live Fusion check of SkadisHooksGenerator.fusion_build. Run it inside Fusion (e.g. through the Fusion MCP) with:
 
     import importlib.util
     spec = importlib.util.spec_from_file_location("fusion_check", "<repo root>/tests/fusion_check.py")
@@ -18,8 +18,8 @@ import adsk.fusion
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
-import SkadisHooks.hook_geometry as hg  # noqa: E402
-import SkadisHooks.fusion_build as fb  # noqa: E402
+import SkadisHooksGenerator.hook_geometry as hg  # noqa: E402
+import SkadisHooksGenerator.fusion_build as fb  # noqa: E402
 
 importlib.reload(hg)
 importlib.reload(fb)

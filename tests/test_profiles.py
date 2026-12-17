@@ -11,7 +11,7 @@ import struct
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, os.path.join(ROOT, "SkadisHooks"))
+sys.path.insert(0, os.path.join(ROOT, "SkadisHooksGenerator"))
 import hook_geometry as hg  # noqa: E402
 
 
