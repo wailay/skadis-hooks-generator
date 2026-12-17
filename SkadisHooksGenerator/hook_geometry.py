@@ -58,7 +58,7 @@ INSERT_MIN_CAP = 1.0  # material left above the pocket
 
 # Slider hook (skadis_hook_slider.stl). v = 0 is where the rail groove stops, i.e. the support's bottom edge.
 SLIDER_WIDTH = 4.8
-SLIDER_FILLET = 1.0
+SLIDER_FILLET = 1.5
 SLIDER_PROUD = 0.4  # rail's board side sits this far in front of the support face
 SLIDER_RAIL_BELOW = 5.0
 SLIDER_GROOVE = (-3.5, -1.8, 0.95)  # u range on the rail, depth into each side
