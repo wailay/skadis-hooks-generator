@@ -108,12 +108,13 @@ def check(face, spec, lay, frame):
     return errors
 
 
-def plan(face, mount, bottom_insert, cols, rows, up_hint=None, flip=False):
-    """-> (spec, layout, frame, errors); build only when errors is empty. Raises ValueError without an up."""
+def plan(face, mount, bottom_insert, cols, rows, up_hint=None, flip=False, spacing=1):
+    """-> (spec, layout, frame, errors); build only when errors is empty. Raises ValueError without an up.
+    spacing is hook_geometry.layout's."""
     frame = face_frame(face, up_hint, flip)
     box = face_box(face, frame)
     spec = hg.hook_spec(mount, bottom_insert, box.height)
-    lay = hg.layout(spec, box, cols, rows)
+    lay = hg.layout(spec, box, cols, rows, spacing)
     return spec, lay, frame, check(face, spec, lay, frame)
 
 

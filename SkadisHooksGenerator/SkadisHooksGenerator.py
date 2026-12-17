@@ -46,7 +46,8 @@ def _plan(inputs):
         spec, lay, frame, errors = fb.plan(
             face, hg.Mount(inputs.itemById("mount").selectedItem.name), inputs.itemById("bottom").value,
             inputs.itemById("cols").value, inputs.itemById("rows").value,
-            ups.selection(0).entity if ups.selectionCount else None, inputs.itemById("flip").value)
+            ups.selection(0).entity if ups.selectionCount else None, inputs.itemById("flip").value,
+            None if inputs.itemById("spread").value else inputs.itemById("spacing").value)
     except ValueError as e:
         return face, None, None, None, [str(e)]
     return face, spec, lay, frame, errors
@@ -67,6 +68,13 @@ class _Validate(adsk.core.ValidateInputsEventHandler):
             args.inputs.itemById("errors").text = "\n".join(errors)
             _dialog["valid"] = not errors
         args.areInputsValid = _dialog["valid"]
+
+
+class _InputChanged(adsk.core.InputChangedEventHandler):
+    @_report_errors
+    def notify(self, args):
+        if args.input.id == "spread":
+            args.inputs.itemById("spacing").isEnabled = not args.input.value
 
 
 class _Preview(adsk.core.CommandEventHandler):
@@ -95,6 +103,9 @@ class _Created(adsk.core.CommandCreatedEventHandler):
         face.setSelectionLimits(1, 1)
         inputs.addIntegerSpinnerCommandInput("cols", "Columns", 1, 50, 1, 1)
         inputs.addIntegerSpinnerCommandInput("rows", "Rows", 1, 50, 1, 1)
+        spacing = inputs.addIntegerSpinnerCommandInput("spacing", "Spacing", 1, 50, 1, 1)
+        spacing.tooltip = "Board holes between neighbouring columns: 1 = 40 mm apart, 2 = 80 mm, ..."
+        inputs.addBoolValueInput("spread", "Spread to edges", True, "", False)
         mount = inputs.addDropDownCommandInput("mount", "Mount", adsk.core.DropDownStyles.TextListDropDownStyle)
         for m in hg.Mount:
             mount.listItems.add(m.value, m is hg.Mount.JOINED)
@@ -106,7 +117,7 @@ class _Created(adsk.core.CommandCreatedEventHandler):
         inputs.addTextBoxCommandInput("errors", "Messages", "", 4, True)
         _dialog.update(valid=False, timeline=_timeline_count())
         for event, handler in ((cmd.validateInputs, _Validate()), (cmd.executePreview, _Preview()),
-                               (cmd.execute, _Execute())):
+                               (cmd.execute, _Execute()), (cmd.inputChanged, _InputChanged())):
             event.add(handler)
             _handlers.append(handler)
 

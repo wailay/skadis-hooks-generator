@@ -177,8 +177,13 @@ class Layout:
     errors: list
 
 
-def layout(spec, box, cols, rows, pitch_s=PITCH, pitch_v=PITCH):
+def layout(spec, box, cols, rows, spacing=1):
+    """spacing: board slots between neighbouring columns (1 = 40 mm apart), or None for the widest that fits."""
     errors = []
+    if spacing is None:
+        fit = (box.smax - box.smin - spec.width) // ((cols - 1) * PITCH) if cols > 1 else 1
+        spacing = max(1, int(fit))
+    pitch_s, pitch_v = spacing * PITCH, PITCH
     if not spec.join and rows != 1:
         errors.append("Separate parts slide in from the face's bottom edge, so only one row is possible.")
         rows = 1

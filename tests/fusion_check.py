@@ -90,9 +90,9 @@ def fmt(r):
     return "[" + ", ".join(f"{a:.2f}..{b:.2f}" for a, b in r) + "]"
 
 
-def scenario(label, comp, face, mount, bottom, cols=1, rows=1):
+def scenario(label, comp, face, mount, bottom, cols=1, rows=1, spacing=1):
     design = comp.parentDesign
-    spec, lay, frame, errors = fb.plan(face, mount, bottom, cols, rows)
+    spec, lay, frame, errors = fb.plan(face, mount, bottom, cols, rows, spacing=spacing)
     fbox = fb.face_box(face, frame)
     if errors:
         ok(False, f"{label}: check rejected a valid setup: {errors}")
@@ -127,8 +127,8 @@ def scenario(label, comp, face, mount, bottom, cols=1, rows=1):
     return new
 
 
-def rejects(label, face, mount, bottom, cols, rows, needle):
-    errors = fb.plan(face, mount, bottom, cols, rows)[3]
+def rejects(label, face, mount, bottom, cols, rows, needle, spacing=1):
+    errors = fb.plan(face, mount, bottom, cols, rows, spacing=spacing)[3]
     ok(any(needle in e for e in errors), f"{label}: rejected with {errors}")
 
 
@@ -153,6 +153,12 @@ def main():
             ok(abs(built - stl) < 0.005 * stl, f"Insert hook volume {built:.1f} mm3 vs STL {stl:.1f} mm3")
     scenario("Joined 2x2 on a big face", root, facing(box(root, 600, 0, 0, 120, 20, 100, "big 2x2"), front),
              M.JOINED, True, cols=2, rows=2)
+    wide = facing(box(root, 800, 0, 0, 280, 19, 50, "wide support"), front)
+    spread = scenario("Slider, 2 columns spread on a 280 mm face", root, wide, M.SLIDER, True, cols=2, spacing=None)
+    ok(len(spread) == 2 and 239.9 < abs(spread[1].boundingBox.minPoint.x - spread[0].boundingBox.minPoint.x) * 10
+       < 240.1, "Spread puts the 2 slider hooks 240 mm (6 slots) apart")
+    rejects("Insert 2 columns 7 slots apart on a 280 mm face", facing(box(root, 800, 200, 0, 280, 19, 50, "too wide"),
+            front), M.INSERT, True, 2, 1, "column(s) need", 7)
 
     probe = box(root, 0, 200, 0, 24, 19, 25, "probe support")
     probe_face = facing(probe, front)
