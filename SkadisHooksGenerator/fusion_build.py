@@ -87,6 +87,24 @@ def _grid(a, b, step=2.0):
     return [a + (b - a) * i / n for i in range(n + 1)]
 
 
+def edge_drop(face, spec, origins, frame, step=0.25):
+    """mm of body material straight under the face's bottom edge in the separate parts' slide-in paths, as a fillet
+    or chamfer on that edge leaves; 0 when it runs deeper than hg.MAX_EDGE_DROP (check then reports the path blocked)."""
+    body = _native(face).body
+    inside = adsk.fusion.PointContainment.PointInsidePointContainment
+    drop = 0.0
+    for s0, v0 in origins:
+        for smin, smax, umin, umax, _, vmax in (p for p in spec.clear_paths if p[5] < 0):
+            section = [(s0 + s, u) for s in _grid(smin, smax) for u in _grid(umin, umax)]
+            d = 0.0
+            while any(body.pointContainment(_at(frame, s, u, v0 + vmax - d)) == inside for s, u in section):
+                d += step
+                if d > hg.MAX_EDGE_DROP:
+                    return 0.0
+            drop = max(drop, d)
+    return drop
+
+
 def check(face, spec, lay, frame):
     errors = list(lay.errors)
     native = _native(face)
@@ -115,6 +133,9 @@ def plan(face, mount, bottom_insert, cols, rows, up_hint=None, flip=False, spaci
     box = face_box(face, frame)
     spec = hg.hook_spec(mount, bottom_insert, box.height)
     lay = hg.layout(spec, box, cols, rows, spacing, staggered)
+    below = edge_drop(face, spec, lay.origins, frame)
+    if below:
+        spec = hg.hook_spec(mount, bottom_insert, box.height, below)
     return spec, lay, frame, check(face, spec, lay, frame)
 
 

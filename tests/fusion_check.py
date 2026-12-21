@@ -184,6 +184,16 @@ def main():
     rejects("Insert under an overhang", facing(lower, front), M.INSERT, True, 1, 1, "cannot be slid in")
     rejects("Slider under an overhang", facing(lower, front), M.SLIDER, True, 1, 1, "cannot be slid in")
 
+    for i, mount in enumerate((M.INSERT, M.SLIDER)):
+        rounded = box(root, 300 + i * 100, 200, 0, 24, 19, 30, f"rounded bottom {i}")
+        bottom_edge = next(e for e in rounded.edges if all(abs(p.z) < 1e-6 and abs(p.y - 20) < 1e-6 for p in
+                                                           (e.startVertex.geometry, e.endVertex.geometry)))
+        fillet = root.features.filletFeatures.createInput()
+        fillet.edgeSetInputs.addConstantRadiusEdgeSet(adsk.core.ObjectCollection.createWithArray([bottom_edge]),
+                                                      adsk.core.ValueInput.createByReal(0.15), False)
+        root.features.filletFeatures.add(fillet)
+        scenario(f"{mount.value} on a face with a 1.5 mm filleted bottom edge", root, facing(rounded, front), mount, True)
+
     top = facing(probe, (0, 0, 1))
     try:
         fb.face_frame(top)

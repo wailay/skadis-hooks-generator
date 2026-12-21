@@ -16,6 +16,8 @@ from enum import Enum
 
 PITCH = 40.0  # SKADIS slot pitch, horizontal and vertical
 FIT_TOLERANCE = 0.2  # how far a hook may overhang a face edge: faces from meshes or rounded edges are rarely exact
+MAX_EDGE_DROP = 5.0  # body material at most this far below the face's bottom edge (a fillet or chamfer there) is
+# cut away along the slide-in path of separate parts; deeper material blocks the path
 
 
 class Mount(Enum):
@@ -127,7 +129,8 @@ class HookSpec:
     # passes through while being slid into place; they must hold no material of the target body
 
 
-def hook_spec(mount, bottom_insert, face_height):
+def hook_spec(mount, bottom_insert, face_height, below=0.0):
+    """below: mm of body material under the face's bottom edge that the target cuts reach through."""
     if mount is Mount.JOINED:
         profiles = [JOINED_ARM] + ([JOINED_FOOT] if bottom_insert else [])
         vs = [v for prof in profiles for _, v, _ in prof]
@@ -140,9 +143,9 @@ def hook_spec(mount, bottom_insert, face_height):
         return HookSpec(
             width=INSERT_WIDTH, profiles=[prof], footprint=(0.0, INSERT_POCKET_TOP), anchor_bottom=True,
             join=False, edge_kind="chamfer", edge_size=INSERT_CHAMFER, edge_min_u=INSERT_STEM_BACK + 0.05,
-            target_profile_cuts=[INSERT_POCKET], target_cut_width=INSERT_POCKET_WIDTH,
-            min_face_height=INSERT_POCKET_TOP + INSERT_MIN_CAP,
-            clear_paths=[(-INSERT_POCKET_WIDTH / 2, INSERT_POCKET_WIDTH / 2, -10.4, 0.0, -40.0, -0.3)],
+            target_profile_cuts=[[(u, v - below if v < 0 else v, r) for u, v, r in INSERT_POCKET]],
+            target_cut_width=INSERT_POCKET_WIDTH, min_face_height=INSERT_POCKET_TOP + INSERT_MIN_CAP,
+            clear_paths=[(-INSERT_POCKET_WIDTH / 2, INSERT_POCKET_WIDTH / 2, -10.4, 0.0, -40.0, -0.3 - below)],
         )
     if mount is Mount.SLIDER:
         top = PITCH + 5.0 if bottom_insert else max(face_height, 10.0)
@@ -151,9 +154,9 @@ def hook_spec(mount, bottom_insert, face_height):
             width=SLIDER_WIDTH, profiles=[_slider_hook(top, bottom_insert)], footprint=(0.0, face_height),
             anchor_bottom=True, join=False, edge_kind="fillet", edge_size=SLIDER_FILLET, edge_min_u=-1e9,
             hook_sweep_cuts=[Sweep(sec, 0.0, ch_top) for sec in _groove_sections()],
-            target_sweep_cuts=[Sweep(SLIDER_CHANNEL, -1.0, face_height + 1.0)],
+            target_sweep_cuts=[Sweep(SLIDER_CHANNEL, -1.0 - below, face_height + 1.0)],
             min_face_height=10.0,
-            clear_paths=[(-2.4, 2.4, -4.6, 0.0, -top - 5.0, -0.3)]
+            clear_paths=[(-2.4, 2.4, -4.6, 0.0, -top - 5.0, -0.3 - below)]
             + ([(-2.4, 2.4, -4.6, 0.0, face_height + 0.3, top)] if top > face_height + 0.3 else []),
         )
     raise ValueError(mount)
