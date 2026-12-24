@@ -109,13 +109,13 @@ def check(face, spec, lay, frame):
     errors = list(lay.errors)
     native = _native(face)
     evaluator, body = native.evaluator, native.body
-    f0, f1 = spec.footprint
     half = spec.width / 2 - hg.FIT_TOLERANCE
     inside = adsk.fusion.PointContainment.PointInsidePointContainment
     for i, (s0, v0) in enumerate(lay.origins, 1):
         for s in _grid(s0 - half, s0 + half):
             if not all(evaluator.isParameterOnFace(evaluator.getParameterAtPoint(_at(frame, s, 0, v))[1])
-                       for v in _grid(v0 + f0 + hg.FIT_TOLERANCE, v0 + f1 - hg.FIT_TOLERANCE)):
+                       for p0, p1 in spec.pads
+                       for v in _grid(v0 + p0 + hg.FIT_TOLERANCE, v0 + p1 - hg.FIT_TOLERANCE)):
                 errors.append(f"Hook {i} does not fit on the face.")
                 break
         for smin, smax, umin, umax, vmin, vmax in spec.clear_paths:
@@ -126,13 +126,14 @@ def check(face, spec, lay, frame):
     return errors
 
 
-def plan(face, mount, bottom_insert, cols, rows, up_hint=None, flip=False, spacing=1, staggered=False):
+def plan(face, mount, bottom_insert, cols, rows, up_hint=None, flip=False, spacing=1, staggered=False,
+         offset=(0.0, 0.0)):
     """-> (spec, layout, frame, errors); build only when errors is empty. Raises ValueError without an up.
-    spacing and staggered are hook_geometry.layout's."""
+    spacing, staggered and offset are hook_geometry.layout's."""
     frame = face_frame(face, up_hint, flip)
     box = face_box(face, frame)
     spec = hg.hook_spec(mount, bottom_insert, box.height)
-    lay = hg.layout(spec, box, cols, rows, spacing, staggered)
+    lay = hg.layout(spec, box, cols, rows, spacing, staggered, offset)
     below = edge_drop(face, spec, lay.origins, frame)
     if below:
         spec = hg.hook_spec(mount, bottom_insert, box.height, below)

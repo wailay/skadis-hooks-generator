@@ -64,10 +64,11 @@ def stl_volume(name):
                    + t[2] * (t[3] * t[7] - t[4] * t[6]) for t in tris)) / 6
 
 
-def to_face(frame, bbox):
-    """Axis-aligned bounding box -> (s, u, v) ranges in mm, exact when the frame is axis-aligned."""
+def to_face(frame, item):
+    """Point or axis-aligned bounding box -> (s, u, v) ranges in mm, exact when the frame is axis-aligned."""
     origin, s, n, v = frame
-    lo, hi = bbox.minPoint.asArray(), bbox.maxPoint.asArray()
+    point = adsk.core.Point3D.cast(item)
+    lo, hi = (point or item.minPoint).asArray(), (point or item.maxPoint).asArray()
     corners = [adsk.core.Point3D.create(*(hi[k] if (i >> k) & 1 else lo[k] for k in range(3))) for i in range(8)]
     coords = [[origin.vectorTo(c).dotProduct(axis) * 10 for c in corners] for axis in (s, n, v)]
     return [(min(c), max(c)) for c in coords]
@@ -90,9 +91,11 @@ def fmt(r):
     return "[" + ", ".join(f"{a:.2f}..{b:.2f}" for a, b in r) + "]"
 
 
-def scenario(label, comp, face, mount, bottom, cols=1, rows=1, spacing=1, staggered=False):
+def scenario(label, comp, face, mount, bottom, cols=1, rows=1, spacing=1, staggered=False,
+             offset=(0.0, 0.0)):
     design = comp.parentDesign
-    spec, lay, frame, errors = fb.plan(face, mount, bottom, cols, rows, spacing=spacing, staggered=staggered)
+    spec, lay, frame, errors = fb.plan(face, mount, bottom, cols, rows, spacing=spacing, staggered=staggered,
+                                       offset=offset)
     fbox = fb.face_box(face, frame)
     if errors:
         ok(False, f"{label}: check rejected a valid setup: {errors}")
@@ -107,8 +110,10 @@ def scenario(label, comp, face, mount, bottom, cols=1, rows=1, spacing=1, stagge
        f"{label}: timeline group '{group.name}' with {len(items)} healthy items {unhealthy or ''}")
     new = [comp.bRepBodies.item(i) for i in range(n_before, comp.bRepBodies.count)]
     if spec.join:
-        hook_faces = [r for r in (to_face(frame, f.boundingBox) for f in target.faces) if r[1][1] > 0.05]
-        measured = union(hook_faces)
+        # Points in front of the face, not whole faces: a hook flush with the body's edge shares a face with it.
+        points = [r for r in (to_face(frame, x.geometry) for x in target.vertices) if r[1][0] > 0.05]
+        measured = union(points)
+        measured[1] = (0.0, measured[1][1])
     else:
         measured = union([to_face(frame, b.boundingBox) for b in new])
     want = expected(spec, lay)
@@ -118,7 +123,7 @@ def scenario(label, comp, face, mount, bottom, cols=1, rows=1, spacing=1, stagge
           [(measured[2][0] - fbox.vmin, measured[2][1] - fbox.vmin)]
     s_mid = (measured[0][0] + measured[0][1]) / 2 - (fbox.smin + fbox.smax) / 2
     v_mid = (measured[2][0] + measured[2][1]) / 2 - (fbox.vmin + fbox.vmax) / 2
-    how = (f"centered: s off {s_mid:+.3f}, v off {v_mid:+.3f}" if spec.join
+    how = (f"from center: s off {s_mid:+.3f}, v off {v_mid:+.3f}" if spec.join
            else f"bottom-anchored: s off {s_mid:+.3f}, hook v from face bottom {rel[2][0]:.2f}..{rel[2][1]:.2f}")
     ok(match and len(new) == (0 if spec.join else cols),
        f"{label}: face {fbox.smax - fbox.smin:.1f} x {fbox.height:.1f} mm; hook box (s from face left, u, v from "
@@ -127,8 +132,8 @@ def scenario(label, comp, face, mount, bottom, cols=1, rows=1, spacing=1, stagge
     return new
 
 
-def rejects(label, face, mount, bottom, cols, rows, needle, spacing=1):
-    errors = fb.plan(face, mount, bottom, cols, rows, spacing=spacing)[3]
+def rejects(label, face, mount, bottom, cols, rows, needle, spacing=1, offset=(0.0, 0.0)):
+    errors = fb.plan(face, mount, bottom, cols, rows, spacing=spacing, offset=offset)[3]
     ok(any(needle in e for e in errors), f"{label}: rejected with {errors}")
 
 
@@ -167,6 +172,27 @@ def main():
     ok(len(tips) == 5, f"Staggered 3x2 builds 3 + 2 hooks: {len(tips)} hook tips")
     rejects("Insert 2 columns 7 slots apart on a 280 mm face", facing(box(root, 800, 200, 0, 280, 19, 50, "too wide"),
             front), M.INSERT, True, 2, 1, "column(s) need", 7)
+
+    # Offsets and contact-only fit, on thin and stepped faces
+    thin = facing(box(root, 0, 400, 0, 60, 3, 6.4, "thin"), front)
+    scenario("Joined 2 columns on a 6.4 mm tall face", root, thin, M.JOINED, False, cols=2)
+    corner = facing(box(root, 100, 400, 0, 60, 3, 30, "offset"), front)
+    rejects("Joined, offset past the top edge", corner, M.JOINED, False, 1, 1, "Vertical offset must", offset=(0, 13))
+    scenario("Joined, offset right into the corner", root, corner, M.JOINED, False, offset=(-27.8, 11.8))
+    step = box(root, 200, 400, 0, 60, 3, 10, "step")
+    cut = adsk.core.ObjectCollection.create()
+    cut.add(box(root, 245, 400, 10, 15, 3, 30, "step upper"))
+    root.features.combineFeatures.add(root.features.combineFeatures.createInput(step, cut))
+    rejects("Joined 2 columns centered on an L-shaped face", facing(step, front), M.JOINED, False, 2, 1, "does not fit")
+    scenario("Joined 2 columns moved down on an L-shaped face", root, facing(step, front), M.JOINED, False, cols=2,
+             offset=(0, -14))
+    window = box(root, 300, 400, 0, 20, 3, 35, "window")
+    hole = adsk.core.ObjectCollection.create()
+    hole.add(box(root, 305, 395, 8, 10, 13, 18, "window hole"))
+    inp = root.features.combineFeatures.createInput(window, hole)
+    inp.operation = adsk.fusion.FeatureOperations.CutFeatureOperation
+    root.features.combineFeatures.add(inp)
+    scenario("Joined with foot around a window in the face", root, facing(window, front), M.JOINED, True)
 
     probe = box(root, 0, 200, 0, 24, 19, 25, "probe support")
     probe_face = facing(probe, front)

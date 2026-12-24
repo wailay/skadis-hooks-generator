@@ -46,7 +46,9 @@ def _plan(inputs):
             inputs.itemById("cols").value, inputs.itemById("rows").value,
             ups.selection(0).entity if ups.selectionCount else None, inputs.itemById("flip").value,
             None if inputs.itemById("spread").value else inputs.itemById("spacing").value,
-            inputs.itemById("staggered").value)
+            inputs.itemById("staggered").value,
+            # +s points left when looking at the picked face; the input counts to the right
+            (-inputs.itemById("offset_h").value * 10, inputs.itemById("offset_v").value * 10))
     except ValueError as e:
         return face, None, None, None, [str(e)]
     return face, spec, lay, frame, errors
@@ -75,6 +77,11 @@ class _InputChanged(adsk.core.InputChangedEventHandler):
     def notify(self, args):
         if args.input.id == "spread":
             args.inputs.itemById("spacing").isEnabled = not args.input.value
+        elif args.input.id == "mount":
+            from . import hook_geometry as hg
+            joined = args.input.selectedItem.name == hg.Mount.JOINED.value
+            for name in ("offset_v", "offset_h"):
+                args.inputs.itemById(name).isEnabled = joined
 
 
 class _Preview(adsk.core.CommandEventHandler):
@@ -110,6 +117,13 @@ class _Created(adsk.core.CommandCreatedEventHandler):
         staggered = inputs.addBoolValueInput("staggered", "Staggered rows", True, "", False)
         staggered.tooltip = ("Rows 20 mm apart on the board's offset holes, every other row shifted sideways, "
                              "instead of 40 mm apart in straight columns. Joined hooks only.")
+        for name, label, tip in (
+                ("offset_v", "Vertical offset", "Moves the hooks up (+) or down (-) from the middle of the face. "
+                 "On a short face without the bottom insert, higher is steadier."),
+                ("offset_h", "Horizontal offset", "Moves the hooks right (+) or left (-) from the middle, looking at "
+                 "the picked face.")):
+            offset = inputs.addValueInput(name, label, "mm", adsk.core.ValueInput.createByReal(0))
+            offset.tooltip = tip + " Joined hooks only."
         mount = inputs.addDropDownCommandInput("mount", "Mount", adsk.core.DropDownStyles.TextListDropDownStyle)
         for m in hg.Mount:
             mount.listItems.add(m.value, m is hg.Mount.JOINED)

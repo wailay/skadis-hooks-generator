@@ -6,6 +6,7 @@ A Fusion 360 add-in that adds ikea skadis pegboard hooks to any flat face.
 - **Separate: insert:** a pocket for a hook that slides in and locks. The stronger option.
 - **Separate: slider:** a channel for a hook on a sliding rail. The smoother option.
 - **Bottom insert** on or off: an extra lower peg (or a second hook on the slider) for extra support.
+- **Vertical and horizontal offset:** move joined hooks away from the middle of the face. Without the bottom insert, a 6.4 mm tall face is enough.
 
 ## Demo
 

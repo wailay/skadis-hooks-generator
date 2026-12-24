@@ -114,7 +114,7 @@ class HookSpec:
     """Everything the Fusion layer needs to build one hook, in hook-local (s, u, v)."""
     width: float
     profiles: list  # hook body profiles, (u, v, r), extruded over s in [-width/2, width/2]
-    footprint: tuple  # (vmin, vmax) of the hook on the face, used to center the grid
+    pads: list  # (vmin, vmax) stretches of the hook that touch the face; only these need face behind them
     anchor_bottom: bool  # True: v = 0 sits on the face's bottom edge instead of centering
     join: bool
     edge_kind: str = ""  # "chamfer" | "fillet" | ""
@@ -128,20 +128,30 @@ class HookSpec:
     clear_paths: list = field(default_factory=list)  # (smin, smax, umin, umax, vmin, vmax) boxes the hook
     # passes through while being slid into place; they must hold no material of the target body
 
+    @property
+    def footprint(self):
+        """(vmin, vmax) over all pads, used to center the grid."""
+        return min(p[0] for p in self.pads), max(p[1] for p in self.pads)
+
+
+def _pad(profile):
+    """The stretch of a joined profile that touches the face (u <= 0). The arm's tip hangs lower, but behind the board."""
+    vs = [v for u, v, _ in profile if u <= 0]
+    return min(vs), max(vs)
+
 
 def hook_spec(mount, bottom_insert, face_height, below=0.0):
     """below: mm of body material under the face's bottom edge that the target cuts reach through."""
     if mount is Mount.JOINED:
         profiles = [JOINED_ARM] + ([JOINED_FOOT] if bottom_insert else [])
-        vs = [v for prof in profiles for _, v, _ in prof]
         return HookSpec(
-            width=INSERT_WIDTH, profiles=profiles, footprint=(min(vs), max(vs)), anchor_bottom=False,
+            width=INSERT_WIDTH, profiles=profiles, pads=[_pad(p) for p in profiles], anchor_bottom=False,
             join=True, edge_kind="chamfer", edge_size=INSERT_CHAMFER, edge_min_u=0.01,
         )
     if mount is Mount.INSERT:
         prof = INSERT_HOOK_WITH_FOOT if bottom_insert else INSERT_HOOK_NO_FOOT
         return HookSpec(
-            width=INSERT_WIDTH, profiles=[prof], footprint=(0.0, INSERT_POCKET_TOP), anchor_bottom=True,
+            width=INSERT_WIDTH, profiles=[prof], pads=[(0.0, INSERT_POCKET_TOP)], anchor_bottom=True,
             join=False, edge_kind="chamfer", edge_size=INSERT_CHAMFER, edge_min_u=INSERT_STEM_BACK + 0.05,
             target_profile_cuts=[[(u, v - below if v < 0 else v, r) for u, v, r in INSERT_POCKET]],
             target_cut_width=INSERT_POCKET_WIDTH, min_face_height=INSERT_POCKET_TOP + INSERT_MIN_CAP,
@@ -151,7 +161,7 @@ def hook_spec(mount, bottom_insert, face_height, below=0.0):
         top = PITCH + 5.0 if bottom_insert else max(face_height, 10.0)
         ch_top = top + 1.0
         return HookSpec(
-            width=SLIDER_WIDTH, profiles=[_slider_hook(top, bottom_insert)], footprint=(0.0, face_height),
+            width=SLIDER_WIDTH, profiles=[_slider_hook(top, bottom_insert)], pads=[(0.0, face_height)],
             anchor_bottom=True, join=False, edge_kind="fillet", edge_size=SLIDER_FILLET, edge_min_u=-1e9,
             hook_sweep_cuts=[Sweep(sec, 0.0, ch_top) for sec in _groove_sections()],
             target_sweep_cuts=[Sweep(SLIDER_CHANNEL, -1.0 - below, face_height + 1.0)],
@@ -198,9 +208,16 @@ def _extent(row_cols):
     return max(ss) - min(ss)
 
 
-def layout(spec, box, cols, rows, spacing=1, staggered=False):
+def _offset_error(axis, room):
+    room = max(room, 0.0)
+    return f"{axis} offset must be between -{room:.1f} and {room:.1f} mm here."
+
+
+def layout(spec, box, cols, rows, spacing=1, staggered=False, offset=(0.0, 0.0)):
     """spacing: board slots between neighbouring columns (1 = 40 mm apart), or None for the widest that fits.
-    staggered: rows follow the board's staggered holes, 20 mm apart (see _row_columns); else 40 mm, straight."""
+    staggered: rows follow the board's staggered holes, 20 mm apart (see _row_columns); else 40 mm, straight.
+    offset: (s, v) mm to move the group from center. Separate parts are anchored to the face's bottom edge and
+    ignore it."""
     errors = []
     if not spec.join and rows != 1:
         errors.append("Separate parts slide in from the face's bottom edge, so only one row is possible.")
@@ -215,21 +232,28 @@ def layout(spec, box, cols, rows, spacing=1, staggered=False):
     if box.height < spec.min_face_height - 1e-6:
         errors.append(f"Face is {box.height:.1f} mm tall; this mount needs at least {spec.min_face_height:.1f} mm.")
     ss = [s for row in row_cols for s in row]
-    shift = (box.smin + box.smax) / 2 - (min(ss) + max(ss)) / 2
+    offset_s, offset_v = (0.0, 0.0) if spec.anchor_bottom else offset
+    shift = (box.smin + box.smax) / 2 - (min(ss) + max(ss)) / 2 + offset_s
     row_cols = [[s + shift for s in row] for row in row_cols]
     if spec.anchor_bottom:
         row_v = [box.vmin]
     else:
         fmin, fmax = spec.footprint
         span = fmax - fmin + (rows - 1) * pitch_v
-        v_start = (box.vmin + box.vmax) / 2 - span / 2 - fmin
+        v_start = (box.vmin + box.vmax) / 2 - span / 2 - fmin + offset_v
         row_v = [v_start + j * pitch_v for j in range(rows)]
-        if v_start + fmin < box.vmin - FIT_TOLERANCE or row_v[-1] + fmax > box.vmax + FIT_TOLERANCE:
+        room = (box.height - span) / 2
+        if room < -FIT_TOLERANCE:
             errors.append(f"{rows} row(s) need {span:.1f} mm of height; the face has {box.height:.1f} mm.")
-    half = spec.width / 2
-    if min(ss) + shift - half < box.smin - FIT_TOLERANCE or max(ss) + shift + half > box.smax + FIT_TOLERANCE:
-        errors.append(f"{cols} column(s) need {_extent(row_cols) + spec.width:.1f} mm of width; "
+        elif abs(offset_v) > max(room, 0.0) + FIT_TOLERANCE:
+            errors.append(_offset_error("Vertical", room))
+    extent = _extent(row_cols) + spec.width
+    room = (box.smax - box.smin - extent) / 2
+    if room < -FIT_TOLERANCE:
+        errors.append(f"{cols} column(s) need {extent:.1f} mm of width; "
                       f"the face has {box.smax - box.smin:.1f} mm.")
+    elif abs(offset_s) > max(room, 0.0) + FIT_TOLERANCE:
+        errors.append(_offset_error("Horizontal", room))
     return Layout([(s, v) for v, row in zip(row_v, row_cols) for s in row], errors)
 
 
