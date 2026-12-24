@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>SKADIS Hooks Generator: help</title>
+<style>
+  body { font: 15px/1.5 -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; max-width: 760px; margin: 2em auto; padding: 0 1em; color: #222; }
+  h1 { font-size: 1.6em; } h2 { font-size: 1.2em; margin-top: 1.8em; }
+  table { border-collapse: collapse; width: 100%; } td, th { border: 1px solid #ccc; padding: .4em .6em; vertical-align: top; text-align: left; }
+  th { background: #f4f4f4; } code { background: #f4f4f4; padding: 0 .25em; }
+</style>
+</head>
+<body>
+<h1>SKADIS Hooks Generator</h1>
+<p>Adds hooks that fit the IKEA SKÅDIS pegboard to any flat face of your design, so the part you print hangs on the board.</p>
+
+<h2>Quick start</h2>
+<ol>
+  <li>Open a design and go to <b>SOLID &gt; CREATE &gt; SKADIS Hooks Generator</b>.</li>
+  <li>Click the flat face that will rest against the pegboard.</li>
+  <li>Set the number of columns and rows, and pick a mount.</li>
+  <li>Check the preview, then click <b>OK</b>. The new features are grouped in the timeline as <i>SKADIS hooks</i>.</li>
+</ol>
+
+<h2>Options</h2>
+<table>
+  <tr><th>Option</th><th>What it does</th></tr>
+  <tr><td>Face</td><td>The flat face the hooks go on. The hooks point away from it, toward the board.</td></tr>
+  <tr><td>Columns, Rows</td><td>How many hooks across and up the face. Hooks follow the board's 40 mm hole grid.</td></tr>
+  <tr><td>Spacing</td><td>Board holes between neighbouring columns: 1 = 40 mm apart, 2 = 80 mm, and so on. The group is centered unless you move it with the offsets.</td></tr>
+  <tr><td>Spread to edges</td><td>Uses the widest spacing that still fits the face, so the outer hooks sit near its ends.</td></tr>
+  <tr><td>Staggered rows</td><td>Joined hooks only. Rows sit 20 mm apart on the board's offset holes, and every other row shifts sideways, like the board itself. Two rows then need 20 mm less height than straight rows 40 mm apart.</td></tr>
+  <tr><td>Vertical offset, Horizontal offset</td><td>Joined hooks only. Moves all hooks up (+) or down (-), and right (+) or left (-) as you look at the picked face. 0 is centered. If the hooks would leave the face, the Messages box shows the range that fits.</td></tr>
+  <tr><td>Mount</td><td>
+    <b>Joined to body</b>: the hooks become part of your body. Several rows are possible.<br>
+    <b>Separate part: insert</b>: cuts a pocket and adds a separate hook that slides in from the bottom edge and locks. The stronger option.<br>
+    <b>Separate part: slider</b>: cuts a channel and adds a separate hook on a rail that slides in from the bottom edge. The smoother option.</td></tr>
+  <tr><td>Bottom insert</td><td>Adds a second, lower peg 40 mm below the hook for extra support.</td></tr>
+  <tr><td>Up direction, Flip up</td><td>The hooks point up the face along your design's up axis. On a face where that does not work (a top face, for example) pick an edge that points up, and tick Flip up to reverse it.</td></tr>
+</table>
+
+<h2>Good to know</h2>
+<ul>
+  <li>Separate parts slide in from the face's bottom edge, so they allow one row only, and nothing may block the path below that edge. The Messages box says when a setup will not work and OK stays disabled.</li>
+  <li>A joined hook only needs flat face where it touches: 6.4 mm of height without the bottom insert, 35 mm with it. On a short face without the bottom insert, move the hooks up: the more face below them, the better the part resists tipping.</li>
+  <li>On a face that is not a rectangle, some offsets inside that range can still miss the face. The Messages box says so; try another offset.</li>
+  <li>A slider hook hangs a few millimetres below the face. That part is the stop that carries the weight; it is intended.</li>
+  <li>Print separate hooks flat on their side. If a hook is tight, enable elephant's foot compensation in your slicer.</li>
+  <li>Undo (Ctrl/Cmd+Z) removes everything the command added in one step.</li>
+</ul>
+
+<h2>Support</h2>
+<p>Report problems or ask questions at <a href="https://github.com/wailay/skadis-hooks-generator/issues">github.com/wailay/skadis-hooks-generator/issues</a>.</p>
+<p>IKEA and SKÅDIS are trademarks of Inter IKEA Systems B.V. This add-in is not affiliated with or endorsed by IKEA.</p>
+</body>
+</html>
